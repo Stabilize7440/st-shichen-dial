@@ -7,23 +7,27 @@
   main { display: flex; flex-direction: column; width: min(100%, 560px); height: 75vh; }
   #chat { flex: 1; min-height: 0; background: #41474a; }
   #form_sheld { padding: 4px; background: #545a63; } output { display: block; }
+  .extension_container { display: contents; } /* SillyTavern extension settings panel */
 </style>
 <main><div id="chat">合成聊天，不使用真实消息。</div><div id="form_sheld"><textarea aria-label="消息"></textarea><button>发送</button></div></main>
-<output>测试中…</output>
+<output>测试中…</output><div id="extensions_settings2"></div>
 <script type="module">
 const $ = selector => document.querySelector(selector);
 const assert = (ok, message) => { if (!ok) throw Error(message); };
 const geometry = () => ['#chat', '#form_sheld', 'textarea', 'button'].map(selector => $(selector).getBoundingClientRect().toJSON());
 const sample = '<content>\n<bbs_start>某日·戌时三刻</bbs_start>\n正文\n<bbs_end>某日·卯时三刻</bbs_end>\n</content>';
 const callbacks = new Map();
-window.SillyTavern = { getContext: () => ({ chat: [{ mes: sample }], event_types: { CHAT_CHANGED: 'chat' }, eventSource: {
+const extensionSettings = {};
+let saves = 0;
+let chat = [{ mes: sample }];
+window.SillyTavern = { getContext: () => ({ chat, extensionSettings, saveSettingsDebounced: () => saves++, event_types: { CHAT_CHANGED: 'chat', MESSAGE_UPDATED: 'edit' }, eventSource: {
   on: (name, fn) => callbacks.set(name, fn), removeListener: name => callbacks.delete(name),
 } }) };
 try {
   const before = JSON.stringify(geometry());
   const plugin = await import('../index.js');
   plugin.start();
-  const root = $('#st-shichen-dial');
+  let root = $('#st-shichen-dial');
   assert(root?.parentElement === $('#form_sheld'), '入口应挂在输入栏内');
   assert(getComputedStyle(root).position === 'absolute', '入口不应参与聊天区布局');
   for (const open of [false, true]) {
@@ -34,10 +38,32 @@ try {
   assert($('[data-clock]').textContent === '05:45', '时间应为 05:45');
   assert($('[data-branch].is-current')?.textContent === '卯', '卯区未高亮');
   assert($('summary').getBoundingClientRect().bottom <= $('#form_sheld').getBoundingClientRect().top, '入口与输入控件重叠');
+  $('#st-shichen-settings > summary').click();
+  assert($('#st-shichen-settings').open && getComputedStyle($('#st-shichen-settings')).display !== 'contents' && $('#st-shichen-mode').getBoundingClientRect().height > 0, '酒馆扩展页应能打开设置');
+  const choose = value => { const sel = $('#st-shichen-mode'); sel.value = value; sel.dispatchEvent(new Event('change')); };
+  assert(!$('.st-shichen__landscape') && $('#st-shichen-mode').value === 'simple' && !saves, '首次加载应保留简约模式，不写设置');
+  choose('scenic');
+  root = $('#st-shichen-dial');
+  assert(root.open && root.dataset.mode === 'scenic' && $('.st-shichen__relic'), '切换后应保持展开并出现浮雕盘');
+  assert(extensionSettings.st_shichen_dial.mode === 'scenic' && saves === 1, '应通过酒馆保存选择');
+  const title = $('[data-scene-title]').textContent;
+  assert(title && $('[data-clock]').textContent === '05:45', '时景必须有题签和时间');
+  const dawn = $('.st-shichen__landscape').outerHTML;
+  chat = [{ mes: sample.replace('卯时三刻', '子时') }]; callbacks.get('edit')();
+  assert($('.st-shichen__landscape').outerHTML !== dawn && $('[data-scene-title]').textContent !== title, '晨景与夜景应不同');
+  assert($('[data-hand]').getAttribute('visibility') === 'hidden' && $('[data-clock]').textContent.includes('次日'), '时段中点只影响风景，不能伪造精确读数');
+  assert(JSON.stringify(geometry()) === before, '时景盘不应移动输入栏');
+  plugin.stop(); plugin.start();
+  assert($('#st-shichen-mode').value === 'scenic' && $('.st-shichen__relic') && saves === 1, '重启应读取已保存模式');
+  chat = []; callbacks.get('chat')();
+  assert(!$('#st-shichen-dial') && $('#st-shichen-mode'), '无时间的会话仍应能配置外观');
+  choose('simple'); chat = [{ mes: sample }]; callbacks.get('chat')();
+  root = $('#st-shichen-dial'); root.open = true;
+  assert(!$('.st-shichen__landscape') && $('[data-clock]').textContent === '05:45' && saves === 2, '可以切回简约版');
   $('textarea').dispatchEvent(new Event('pointerdown', { bubbles: true }));
   assert(!root.open, '点击盘外应收起');
   plugin.stop();
-  assert(!$('#st-shichen-dial') && !$('#form_sheld').classList.contains('st-shichen-anchor'), '卸载后有残留');
-  $('output').textContent = 'PASS · 展开、收起均无布局位移。';
+  assert(!$('#st-shichen-dial') && !$('#st-shichen-settings') && !$('#form_sheld').classList.contains('st-shichen-anchor'), '卸载后有残留');
+  $('output').textContent = 'PASS · 两种模式无布局位移；切换、记忆、时景更新和清理均通过。';
 } catch (error) { $('output').textContent = `FAIL · ${error.message}`; throw error; }
 </script></html>

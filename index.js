@@ -1,4 +1,6 @@
 import { faceMarkup } from './face.js';
+import { scenicFaceMarkup } from './scenic-face.js';
+import { sceneryMarkup, applyScenery } from './scenery.js';
 
 const BRANCHES = '子丑寅卯辰巳午未申酉戌亥';
 const QUARTERS = '初一二三四五六七';
@@ -65,10 +67,12 @@ export function latestScene(chat) {
     return null;
 }
 
-function createClock(dock) {
+function createClock(dock, mode) {
     const root = document.createElement('details');
     root.id = 'st-shichen-dial';
     root.className = 'st-shichen';
+    root.dataset.mode = mode;
+    const scenic = mode === 'scenic';
     // The markup is static. Dates and time strings taken from chat are written as text, never HTML.
     root.innerHTML = `<summary class="st-shichen__summary" title="展开或收起剧情时辰盘">
         <span class="st-shichen__seal" aria-hidden="true">時</span>
@@ -77,13 +81,18 @@ function createClock(dock) {
     </summary>
     <div class="st-shichen__panel" role="region" aria-label="剧情时辰盘" tabindex="0">
         <div class="st-shichen__heading"><span aria-hidden="true" class="st-shichen__stamp">晷</span><div><b>十二时辰盘</b><div data-date></div></div></div>
-        ${faceMarkup()}
+        ${scenic ? `<div class="st-shichen__painting">
+            ${sceneryMarkup()}${scenicFaceMarkup()}
+            <div class="st-shichen__inscription"><span>时景</span><b data-scene-title></b></div>
+        </div>` : faceMarkup()}
         <div class="st-shichen__reading"><strong data-clock></strong><div><span data-status></span><b data-label></b></div></div>
         <div class="st-shichen__origin"><span>开场</span><span data-start></span></div>
     </div>`;
     const summary = root.querySelector('summary');
     const fields = Object.fromEntries(['summary', 'summary-title', 'date', 'label', 'clock', 'start', 'status', 'hand', 'sector'].map(key => [key, root.querySelector(`[data-${key}]`)]));
     const labels = [...root.querySelectorAll('[data-branch]')];
+    const landscape = root.querySelector('.st-shichen__landscape');
+    const sceneTitle = root.querySelector('[data-scene-title]');
     root.addEventListener('keydown', event => {
         if (event.key !== 'Escape' || !root.open) return;
         root.open = false;
@@ -118,6 +127,7 @@ function createClock(dock) {
         fields.hand.setAttribute('visibility', minute === null ? 'hidden' : 'visible');
         if (minute !== null) fields.hand.setAttribute('transform', `rotate(${minute / 4} 128 128)`);
         labels.forEach((node, i) => node.classList.toggle('is-current', i === index));
+        if (landscape) sceneTitle.textContent = applyScenery(landscape, current);
     } };
 }
 
@@ -129,6 +139,32 @@ export function start() {
     if (!types || !eventSource) return;
     let view;
     let staticDock;
+    let settings;
+    function syncSettings(ctx, mode) {
+        if (!settings?.isConnected) {
+            const sidebar = document.getElementById('extensions_settings2') ?? document.getElementById('extensions_settings');
+            if (!sidebar || !ctx.extensionSettings || !ctx.saveSettingsDebounced) return;
+            settings = document.createElement('details');
+            settings.id = 'st-shichen-settings';
+            settings.className = 'extension_container';
+            settings.innerHTML = `<summary><b>剧情时辰盘</b></summary>
+                <label for="st-shichen-mode">表盘外观</label>
+                <select id="st-shichen-mode" aria-describedby="st-shichen-mode-note">
+                    <option value="simple">简约星盘</option><option value="scenic">山河时景</option>
+                </select>
+                <small id="st-shichen-mode-note">山河时景使用浮雕铜盘与随剧情时辰变化的山水，仅影响时辰盘。</small>`;
+            settings.querySelector('select').addEventListener('change', event => {
+                const context = window.SillyTavern.getContext();
+                const value = event.currentTarget.value;
+                if (value !== 'simple' && value !== 'scenic') return;
+                context.extensionSettings.st_shichen_dial = { ...context.extensionSettings.st_shichen_dial, mode: value };
+                context.saveSettingsDebounced();
+                refresh();
+            });
+            sidebar.append(settings);
+        }
+        settings.querySelector('select').value = mode;
+    }
     function unmount() {
         view?.root.remove();
         view?.observer?.disconnect();
@@ -136,12 +172,16 @@ export function start() {
         staticDock = view = undefined;
     }
     function dismissOutside(event) {
-        if (view?.root.open && !view.root.contains(event.target)) view.root.open = false;
+        if (view?.root.open && !view.root.contains(event.target) && !settings?.contains(event.target)) view.root.open = false;
     }
     function refresh() {
-        const scene = latestScene(window.SillyTavern.getContext().chat);
+        const ctx = window.SillyTavern.getContext();
+        const mode = ctx.extensionSettings?.st_shichen_dial?.mode === 'scenic' ? 'scenic' : 'simple';
+        syncSettings(ctx, mode);
+        const scene = latestScene(ctx.chat);
         if (!scene) return unmount();
-        if (!view?.root.isConnected) {
+        if (!view?.root.isConnected || view.root.dataset.mode !== mode) {
+            const wasOpen = view?.root.open ?? false;
             unmount();
             const dock = document.getElementById('form_sheld');
             if (!dock) return;
@@ -150,8 +190,9 @@ export function start() {
                 staticDock = dock;
                 dock.classList.add('st-shichen-anchor');
             }
-            view = createClock(dock);
+            view = createClock(dock, mode);
             dock.append(view.root);
+            view.root.open = wasOpen;
         }
         view.render(scene);
     }
@@ -161,11 +202,12 @@ export function start() {
     }
     const subscriptions = [
         [types.CHAT_CHANGED, changeChat],
-        ...['APP_READY', 'MESSAGE_RECEIVED', 'MESSAGE_SWIPED', 'MESSAGE_SWIPE_DELETED', 'MESSAGE_EDITED', 'MESSAGE_UPDATED', 'MESSAGE_DELETED'].map(key => [types[key], refresh]),
+        ...['APP_READY', 'EXTENSION_SETTINGS_LOADED', 'MESSAGE_RECEIVED', 'MESSAGE_SWIPED', 'MESSAGE_SWIPE_DELETED', 'MESSAGE_EDITED', 'MESSAGE_UPDATED', 'MESSAGE_DELETED'].map(key => [types[key], refresh]),
     ].filter(([event]) => event);
     dispose = () => {
         subscriptions.forEach(([event, fn]) => eventSource.removeListener(event, fn));
         document.removeEventListener('pointerdown', dismissOutside, true);
+        settings?.remove();
         unmount();
     };
     document.addEventListener('pointerdown', dismissOutside, true);

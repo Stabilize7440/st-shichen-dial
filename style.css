@@ -104,3 +104,42 @@
     .st-shichen__face { width: min(100%, 158px); }
 }
 @media (pointer: coarse) { .st-shichen__summary { min-height: 34px; } }
+
+#st-shichen-settings { display: block; padding: .4em .15em; }
+#st-shichen-settings > summary { cursor: pointer; }
+#st-shichen-settings > label { display: block; margin: .65em 0 .25em; }
+#st-shichen-mode { width: 100%; max-width: 24em; }
+#st-shichen-mode-note { display: block; opacity: .85; margin: .35em 0; }
+
+/* Mounted landscape: the scene stays inside the instrument, never behind the chat. */
+#st-shichen-dial[data-mode="scenic"] { width: min(346px, calc(100% - 16px)); }
+.st-shichen[data-mode="scenic"] .st-shichen__panel {
+    --silk: #362d26;
+    --brass: #695443;
+    --line: #a99470;
+    color-scheme: light;
+    color: var(--silk);
+    padding: 13px 14px 11px;
+    border: 1px solid #806444;
+    border-radius: 3px 9px 3px 9px;
+    background: repeating-linear-gradient(22deg,#71593805 0 1px,transparent 1px 4px),
+        linear-gradient(115deg,#e4d0ac,#f6e9d0 41%,#eddfc5 76%,#dccaac);
+    box-shadow: inset 0 0 0 2px #463d30,inset 0 0 0 3px #c7a574,inset 0 0 0 6px #f3e4cb65,0 9px 24px #0006;
+}
+.st-shichen[data-mode="scenic"] .st-shichen__heading { padding: 0 2px 9px; }
+.st-shichen[data-mode="scenic"] .st-shichen__heading > div { display: flex; align-items: baseline; justify-content: space-between; flex: 1; gap: 4px 7px; flex-wrap: wrap; }
+.st-shichen[data-mode="scenic"] .st-shichen__heading b { font-size: 16px; }
+.st-shichen[data-mode="scenic"] [data-date] { font-size: 11px; }
+.st-shichen__painting { position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 5 / 3; margin: 0; background: #5a716e; }
+.st-shichen__painting::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 1px #4b493ccc,inset 0 0 0 3px #edce8b3b; }
+.st-shichen__landscape { display: block; width: 100%; height: 100%; }
+.st-shichen__painting .st-shichen__relic { position: absolute; inset-inline-end: 2%; bottom: 2%; width: 62%; height: auto; margin: 0; }
+.st-shichen__inscription { position: absolute; inset-inline-start: 4%; bottom: 4%; display: flex; gap: 5px; align-items: center; padding: 3px 7px 3px 4px; background: linear-gradient(90deg,#192f2be8,#213a32ca); color: #fff1d3; }
+.st-shichen__inscription > span { writing-mode: vertical-rl; padding: 1px; border: 1px solid #cf907c; color: #ffebe1; background: #873e31; font: 10px/1 var(--song); }
+.st-shichen__inscription b { font: 600 clamp(13px,1.3vw,16px)/1.15 var(--song); letter-spacing: .1em; }
+.st-shichen[data-mode="scenic"] .st-shichen__reading { padding: 8px 2px 6px; border: 0; }
+.st-shichen[data-mode="scenic"] [data-clock] { color: #372d25; }
+.st-shichen[data-mode="scenic"] .st-shichen__origin { border-color: #ad9670; padding-inline: 2px; }
+@media (max-width: 520px), (max-height: 540px) {
+    #st-shichen-dial[data-mode="scenic"] { width: min(306px, calc(100% - 16px)); }
+}
