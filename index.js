@@ -1,11 +1,11 @@
 import { faceMarkup } from './face.js';
 
 const BRANCHES = '子丑寅卯辰巳午未申酉戌亥';
-const QUARTERS = { 初刻: 0, 一刻: 15, 二刻: 30, 三刻: 45 };
-const ANCHOR = new RegExp(`^([^<>·\\r\\n]{1,64})·([${BRANCHES}])时(初刻|一刻|二刻|三刻)?$`);
+const QUARTERS = '初一二三四五六七';
+const ANCHOR = new RegExp(`^([^<>·\\r\\n]{1,64})·([${BRANCHES}])时([${QUARTERS}]刻)?$`);
 
-function hour(value) {
-    return `${String(value).padStart(2, '0')}:00`;
+function hhmm(minute) {
+    return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 }
 
 export function readAnchor(text) {
@@ -13,11 +13,10 @@ export function readAnchor(text) {
     if (!match) return null;
     const [, date, branch, quarter] = match;
     const index = BRANCHES.indexOf(branch);
-    const from = (23 + index * 2) % 24;
-    const minute = quarter ? from * 60 + QUARTERS[quarter] : null;
-    const clock = quarter
-        ? `${String(from).padStart(2, '0')}:${String(QUARTERS[quarter]).padStart(2, '0')}`
-        : `${hour(from)}–${from === 23 ? '次日 ' : ''}${hour((from + 2) % 24)}`;
+    const from = ((23 + index * 2) % 24) * 60;
+    const minute = quarter ? (from + 15 * QUARTERS.indexOf(quarter[0])) % 1440 : null;
+    const clock = minute !== null ? hhmm(minute)
+        : `${hhmm(from)}–${branch === '子' ? '次日 ' : ''}${hhmm((from + 120) % 1440)}`;
     return { date, index, label: `${branch}时${quarter ?? ''}`, minute, clock };
 }
 
