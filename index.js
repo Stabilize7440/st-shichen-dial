@@ -4,11 +4,22 @@ const BRANCHES = '子丑寅卯辰巳午未申酉戌亥';
 const QUARTERS = '初一二三四五六七';
 const ANCHOR = new RegExp(`^([^<>·\\r\\n]{1,64})·([${BRANCHES}])时([${QUARTERS}]刻)?$`);
 
+const DIGITAL = /^([^<>\s]{0,48}?\d{1,6}年\d{1,2}月\d{1,2}日)[ \t\u3000]+([01]?\d|2[0-3]):([0-5]\d)$/;
+
 function hhmm(minute) {
     return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
 }
 
 export function readAnchor(text) {
+    const digital = DIGITAL.exec(text ?? '');
+    if (digital) {
+        const [, date, hours, minutes] = digital;
+        const minute = Number(hours) * 60 + Number(minutes);
+        const sinceZi = (minute + 60) % 1440; // 子时从 23:00 起。
+        const index = Math.floor(sinceZi / 120);
+        const quarter = minute % 15 === 0 ? `${QUARTERS[(sinceZi % 120) / 15]}刻` : '';
+        return { date, index, label: `${BRANCHES[index]}时${quarter}`, minute, clock: hhmm(minute) };
+    }
     const match = ANCHOR.exec(text ?? '');
     if (!match) return null;
     const [, date, branch, quarter] = match;
@@ -20,20 +31,25 @@ export function readAnchor(text) {
     return { date, index, label: `${branch}时${quarter ?? ''}`, minute, clock };
 }
 
-// shortcut: this card's fixed BBS layout only; add a new adapter when another card has different anchors.
+// Only read explicit story anchors, never a time mentioned in dialogue or metadata.
 export function readScene(text) {
-    if (typeof text !== 'string' || !text.includes('<bbs_end>')) return null;
+    if (typeof text !== 'string' || !text.includes('<bbs_start>')) return null;
     if (text.trimStart().startsWith('<erii_draft>')) {
         const end = text.indexOf('</erii_draft>');
         if (end < 0) return null;
         text = text.slice(end + '</erii_draft>'.length);
     }
-    const body = /^[ \t]*<content>[ \t]*\r?\n([\s\S]*?)^[ \t]*<\/content>[ \t\r]*$/m.exec(text)?.[1];
-    if (!body) return null;
-    const start = /^[ \t\r\n]*<bbs_start>([^<>\r\n]{1,80})<\/bbs_start>[ \t]*\r?\n/.exec(body)?.[1];
+    const wrapped = /^[ \t]*<content>[ \t]*\r?\n([\s\S]*?)^[ \t]*<\/content>[ \t\r]*$/m.exec(text)?.[1];
+    const body = wrapped ?? text;
+    const opening = /^[ \t\r\n]*<bbs_start>([^<>\r\n]{1,80})<\/bbs_start>[ \t]*(?:\r?\n|$)/.exec(body)?.[1];
+    if (!opening) return null;
+    const digitalOpening = DIGITAL.test(opening);
+    if (wrapped === undefined && !digitalOpening) return null;
+    const start = readAnchor(opening);
     const end = /(?:^|\n)[ \t]*<bbs_end>([^<>\r\n]{1,80})<\/bbs_end>[ \t\r\n]*$/.exec(body)?.[1];
     const current = readAnchor(end);
-    return start && current ? { current, start: readAnchor(start) } : null;
+    if (current) return { current, start };
+    return digitalOpening ? { current: start, start: null, openingOnly: true } : null;
 }
 
 export function latestScene(chat) {
@@ -85,7 +101,7 @@ function createClock(dock) {
     observer?.observe(dock);
     observer?.observe(shell);
     root.addEventListener('toggle', fitPanel);
-    return { root, observer, render({ current, start, carried }) {
+    return { root, observer, render({ current, start, carried, openingOnly }) {
         const { date, index, label, minute, clock } = current;
         const summaryText = `${label} · ${clock}`;
         if (fields.summary.textContent !== summaryText) fields.summary.textContent = summaryText;
@@ -97,7 +113,7 @@ function createClock(dock) {
         fields.clock.textContent = clock;
         fields.start.textContent = start ? `${start.label} · ${start.clock}` : '';
         fields.start.parentElement.hidden = !start;
-        fields.status.textContent = carried ? '上次落点' : '本轮落点';
+        fields.status.textContent = (carried ? '上次' : '本轮') + (openingOnly ? '开场' : '落点');
         fields.sector.setAttribute('transform', `rotate(${index * 30} 128 128)`);
         fields.hand.setAttribute('visibility', minute === null ? 'hidden' : 'visible');
         if (minute !== null) fields.hand.setAttribute('transform', `rotate(${minute / 4} 128 128)`);
