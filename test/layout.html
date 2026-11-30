@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>剧情时辰盘 · 布局回归</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+  body { margin: 1em; background: #303438; color: #eee; }
+  main { display: flex; flex-direction: column; width: min(100%, 560px); height: 75vh; }
+  #chat { flex: 1; min-height: 0; background: #41474a; }
+  #form_sheld { padding: 4px; background: #545a63; } output { display: block; }
+</style>
+<main><div id="chat">合成聊天，不使用真实消息。</div><div id="form_sheld"><textarea aria-label="消息"></textarea><button>发送</button></div></main>
+<output>测试中…</output>
+<script type="module">
+const $ = selector => document.querySelector(selector);
+const assert = (ok, message) => { if (!ok) throw Error(message); };
+const geometry = () => ['#chat', '#form_sheld', 'textarea', 'button'].map(selector => $(selector).getBoundingClientRect().toJSON());
+const sample = '<content>\n<bbs_start>某日·戌时三刻</bbs_start>\n正文\n<bbs_end>某日·卯时三刻</bbs_end>\n</content>';
+const callbacks = new Map();
+window.SillyTavern = { getContext: () => ({ chat: [{ mes: sample }], event_types: { CHAT_CHANGED: 'chat' }, eventSource: {
+  on: (name, fn) => callbacks.set(name, fn), removeListener: name => callbacks.delete(name),
+} }) };
+try {
+  const before = JSON.stringify(geometry());
+  const plugin = await import('../index.js');
+  plugin.start();
+  const root = $('#st-shichen-dial');
+  assert(root?.parentElement === $('#form_sheld'), '入口应挂在输入栏内');
+  assert(getComputedStyle(root).position === 'absolute', '入口不应参与聊天区布局');
+  for (const open of [false, true]) {
+    root.open = open;
+    await new Promise(requestAnimationFrame);
+    assert(JSON.stringify(geometry()) === before, `open=${open}：聊天或输入控件发生位移`);
+  }
+  assert($('[data-clock]').textContent === '05:45', '时间应为 05:45');
+  assert($('[data-branch].is-current')?.textContent === '卯', '卯区未高亮');
+  assert($('summary').getBoundingClientRect().bottom <= $('#form_sheld').getBoundingClientRect().top, '入口与输入控件重叠');
+  $('textarea').dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  assert(!root.open, '点击盘外应收起');
+  plugin.stop();
+  assert(!$('#st-shichen-dial') && !$('#form_sheld').classList.contains('st-shichen-anchor'), '卸载后有残留');
+  $('output').textContent = 'PASS · 展开、收起均无布局位移。';
+} catch (error) { $('output').textContent = `FAIL · ${error.message}`; throw error; }
+</script></html>
