@@ -1,0 +1,80 @@
+.st-shichen {
+    position: relative;
+    flex: none;
+    z-index: 31;
+    min-inline-size: 0;
+    padding: 3px 8px;
+    color: #452c22;
+    font: 14px/1.4 system-ui, sans-serif;
+    text-shadow: none;
+}
+
+.st-shichen__summary {
+    display: flex;
+    align-items: center;
+    gap: .5em;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: 100%;
+    min-height: 36px;
+    margin-inline-start: auto;
+    padding: .3em .65em .3em .38em;
+    border: 1px solid #b99162;
+    border-radius: 6px;
+    background: #f6e6c7;
+    cursor: pointer;
+    list-style: none;
+}
+
+.st-shichen__summary::-webkit-details-marker { display: none; }
+.st-shichen__summary:focus-visible { outline: 2px solid #b7583f; outline-offset: 2px; }
+.st-shichen__summary-title { color: #684635; }
+.st-shichen__summary [data-summary] { font-variant-numeric: tabular-nums; }
+.st-shichen__seal {
+    flex: none;
+    padding: .12em .27em;
+    border-radius: 3px;
+    background: #963d31;
+    color: #fff1d5;
+    font-family: 'Songti SC', SimSun, serif;
+}
+.st-shichen__chevron { margin-inline-start: .15em; }
+.st-shichen[open] .st-shichen__chevron { transform: rotate(180deg); }
+
+.st-shichen__panel {
+    position: absolute;
+    inset-inline-end: 8px;
+    bottom: calc(100% + 4px);
+    box-sizing: border-box;
+    width: min(20rem, calc(100% - 16px));
+    max-height: min(28rem, 62vh);
+    max-height: min(28rem, 62dvh);
+    overflow: auto;
+    padding: 12px 12px 10px;
+    border: 1px solid #b99162;
+    border-radius: 10px;
+    background: #f8e9ca;
+    box-shadow: 0 8px 25px #1f140f65;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+.st-shichen:not([open]) .st-shichen__panel { display: none; }
+.st-shichen__kicker { color: #84352b; font-weight: bold; letter-spacing: .16em; }
+.st-shichen__date { margin-top: .2em; color: #684635; }
+.st-shichen__face {
+    display: block;
+    width: min(100%, 228px);
+    height: auto;
+    margin: .45em auto .3em;
+}
+.st-shichen__reading {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: .12em .5em;
+    font-size: 1.25em;
+    font-variant-numeric: tabular-nums;
+}
+.st-shichen__reading [data-clock] { color: #84352b; }
+.st-shichen__note { margin-top: .35em; color: #684635; font-size: .85em; }
+.st-shichen__note [data-start]:not(:empty)::before { content: ' · '; }
